@@ -2,11 +2,11 @@
 	"id": "{C0BD3A9B-D600-4B78-B9CC-173AC2819CE5}",
 	"author": "Ch. Damsky",
 	"name": "Mediola Gateway-Service",
-	"url": "https://github.com/demel42/IPSymconMediolaGateway",
+	"url": "https://github.com/demel42/IPSymconMediolaServer",
 	"compatibility": {
 		"version": "6.2"
 	},
-	"version": "1.25",
-	"build": 0,
-	"date": 1778504532
+	"version": "1.26",
+	"build": 98,
+	"date": 1796394019
 }

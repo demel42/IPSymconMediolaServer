@@ -12,6 +12,9 @@ class MediolaServer extends IPSModule
 
     private static $semaphoreTM = 250;
 
+    // maximale Länge von Fehlertext und Wert in der Antwort des Mediola-Tasks
+    private static $maxReplyLength = 1000;
+
     private $SemaphoreID;
 
     public function __construct(string $InstanceID)
@@ -34,7 +37,7 @@ class MediolaServer extends IPSModule
         $this->RegisterPropertyBoolean('module_disable', false);
 
         $this->RegisterPropertyString('hostname', '');
-        $this->RegisterPropertyInteger('port', '80');
+        $this->RegisterPropertyInteger('port', 80);
 
         $this->RegisterPropertyString('accesstoken', '');
         $this->RegisterPropertyString('password', '');
@@ -46,7 +49,7 @@ class MediolaServer extends IPSModule
         // maximales Wartezeit eines Queue-Eintrags nach Task-Aufruf
         $this->RegisterPropertyInteger('max_wait', 10);
 
-        $this->RegisterPropertyInteger('update_interval', '5');
+        $this->RegisterPropertyInteger('update_interval', 5);
 
         $this->RegisterPropertyString('hook', '/hook/MediolaServer');
 
@@ -158,8 +161,11 @@ class MediolaServer extends IPSModule
             if ($hook != '') {
                 $this->RegisterHook($hook);
             }
-            $this->SetUpdateInterval();
-            $this->SetTimer();
+            $module_disable = $this->ReadPropertyBoolean('module_disable');
+            if ($module_disable == false) {
+                $this->SetUpdateInterval();
+                $this->SetTimer();
+            }
         }
     }
 
@@ -186,13 +192,12 @@ class MediolaServer extends IPSModule
             if ($sdata != '') {
                 $ts = time();
                 $max_age = $this->ReadPropertyInteger('max_age');
-                $actions = json_decode($sdata, true);
+                $actions = $this->GetQueue();
                 foreach ($actions as $action) {
                     if ($action['creation'] < time() - $max_age) {
                         continue;
                     }
                     if ($action['creation'] < $ts) {
-                        $id = $action['id'];
                         $ts = $action['creation'];
                     }
                 }
@@ -215,6 +220,14 @@ class MediolaServer extends IPSModule
 
         if ($this->GetStatus() == self::$IS_UPDATEUNCOMPLETED) {
             return $formElements;
+        }
+
+        if ($this->ReadPropertyString('hook') != '' && $this->HookSenderIsRestricted() == false) {
+            $formElements[] = [
+                'type'    => 'Label',
+                'bold'    => true,
+                'caption' => 'Attention: the webhook only accepts calls from the address of the MediolaServer; this does not protect it, because the hostname is missing, cannot be resolved or is a local address (e.g. accessible via the Connect address)!'
+            ];
         }
 
         $formElements[] = [
@@ -314,7 +327,7 @@ class MediolaServer extends IPSModule
 
          */
 
-        $formActions[] = $this->GetInformationFormAction();
+        $formActions[] = $this->GetInformationFormAction(true);
         $formActions[] = $this->GetReferencesFormAction();
 
         return $formActions;
@@ -373,7 +386,7 @@ class MediolaServer extends IPSModule
 
         $status = false;
         $ret = $this->do_HttpRequest('/info', []);
-        if ($ret != '' && isset($ret['XC_SUC'])) {
+        if (is_array($ret) && isset($ret['XC_SUC'])) {
             $data = $ret['XC_SUC'];
 
             $hwv = $data['hwv']; // Hardware-Version
@@ -417,7 +430,7 @@ class MediolaServer extends IPSModule
         $msg = '';
         $err = '';
         $ret = $this->do_HttpRequest('/info', []);
-        if ($ret != '') {
+        if (is_array($ret)) {
             if (isset($ret['XC_SUC'])) {
                 $data = $ret['XC_SUC'];
                 $name = $data['name'];
@@ -446,7 +459,7 @@ class MediolaServer extends IPSModule
                 $msg .= '  ' . $this->Translate('Firmware') . ': ' . $msv . PHP_EOL;
                 $msg .= '  ' . $this->Translate('Boot time') . ': ' . date('d.m.Y H:i', $start);
             } elseif (isset($ret['XC_ERR'])) {
-                $err = $this->Translate('error') . ': ' . $data['msg'];
+                $err = $this->Translate('error') . ': ' . ($ret['XC_ERR']['msg'] ?? '');
             } else {
                 $err = $this->Translate('unknown result') . ': ' . print_r($ret, true);
             }
@@ -485,7 +498,7 @@ class MediolaServer extends IPSModule
             $n_other = 0;
 
             $msg .= $this->Translate('List of actions') . ':' . PHP_EOL;
-            $actions = json_decode($sdata, true);
+            $actions = $this->GetQueue();
             foreach ($actions as $action) {
                 $id = $action['id'];
                 switch ($action['status']) {
@@ -513,7 +526,7 @@ class MediolaServer extends IPSModule
                 }
                 $status = $action['status'];
                 $data = $action['data'];
-                $mode = $data['mode'];
+                $mode = $data['mode'] ?? '';
                 switch ($mode) {
                     case 'executeCommand':
                         $md = 'cmd';
@@ -528,6 +541,7 @@ class MediolaServer extends IPSModule
                         $keys = ['room', 'device', 'action', 'variable'];
                         break;
                     default:
+                        $md = $mode;
                         $keys = [];
                         break;
                 }
@@ -586,23 +600,87 @@ class MediolaServer extends IPSModule
 
     protected function ProcessHookData()
     {
-        $root = realpath(__DIR__);
-        $uri = $_SERVER['REQUEST_URI'];
-        $this->SendDebug(__FUNCTION__, 'uri=' . $uri, 0);
-        if (substr($uri, -1) == '/') {
-            $this->SendDebug(__FUNCTION__, 'substr uri=' . substr($uri, -1), 0);
+        $uri = (string) ($_SERVER['REQUEST_URI'] ?? '');
+        $remote = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+        $this->SendDebug(__FUNCTION__, 'uri=' . $uri . ', remote=' . $remote, 0);
+
+        $pos = strpos($uri, '?');
+        $baseuri = $pos !== false ? substr($uri, 0, $pos) : $uri;
+        if ($baseuri != $this->ReadPropertyString('hook')) {
             http_response_code(404);
             die('File not found!');
         }
 
-        $pos = strpos($uri, '?');
-        $baseuri = $pos ? substr($uri, 0, $pos) : $uri;
-        if ($baseuri == $this->ReadPropertyString('hook')) {
-            $this->Callback($_GET);
-            return;
+        if ($this->CheckStatus() == self::$STATUS_INVALID) {
+            $this->SendDebug(__FUNCTION__, $this->GetStatusText() . ' => reject', 0);
+            http_response_code(503);
+            die('Service unavailable');
         }
-        http_response_code(404);
-        die('File not found!');
+
+        $addrs = $this->GetHookSenderAddresses();
+        if (in_array($this->NormalizeAddress($remote), $addrs, true) == false) {
+            $s = 'webhook call from ' . $remote . ' rejected (allowed: ' . implode(', ', $addrs) . ')';
+            $this->SendDebug(__FUNCTION__, $s, 0);
+            // höchstens einmal pro Stunde ins Log, um es bei wiederholten Aufrufen nicht zu fluten
+            $last = (int) $this->GetBuffer('HookRejectLogged');
+            if ($last < time() - 3600) {
+                $this->SetBuffer('HookRejectLogged', (string) time());
+                $this->LogMessage($s, KL_WARNING);
+            }
+            http_response_code(403);
+            die('Forbidden');
+        }
+
+        $this->Callback($_GET);
+    }
+
+    private function NormalizeAddress(string $addr)
+    {
+        $addr = strtolower(trim($addr));
+        if (preg_match('/^::ffff:(\d+\.\d+\.\d+\.\d+)$/', $addr, $r) === 1) {
+            $addr = $r[1];
+        }
+        return $addr;
+    }
+
+    // Adressen, von denen der WebHook aufgerufen werden darf (die des MediolaServer)
+    private function GetHookSenderAddresses()
+    {
+        $hostname = trim($this->ReadPropertyString('hostname'));
+        if ($hostname == '') {
+            return [];
+        }
+        if (filter_var($hostname, FILTER_VALIDATE_IP) !== false) {
+            return [$this->NormalizeAddress($hostname)];
+        }
+        $ips = @gethostbynamel($hostname);
+        if (is_array($ips) == false) {
+            $this->SendDebug(__FUNCTION__, 'unable to resolve "' . $hostname . '"', 0);
+            return [];
+        }
+        return array_map([$this, 'NormalizeAddress'], $ips);
+    }
+
+    // schränkt die Adressprüfung den Zugriff wirksam ein (keine lokale Adresse, über die auch Connect hereinkommt)?
+    private function HookSenderIsRestricted()
+    {
+        $addrs = $this->GetHookSenderAddresses();
+        if ($addrs == []) {
+            return false;
+        }
+        foreach ($addrs as $addr) {
+            if ($addr == '::1' || substr($addr, 0, 4) == '127.') {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private function GetQueue()
+    {
+        $sdata = $this->GetValue('Queue');
+        $actions = @json_decode((string) $sdata, true);
+        return is_array($actions) ? $actions : [];
     }
 
     private function do_HttpRequest($cmd, $args)
@@ -622,22 +700,27 @@ class MediolaServer extends IPSModule
             $url .= ':' . $port;
         }
         $url .= (substr($cmd, 0, 1) != '/' ? '/' : '') . $cmd;
-        $n_arg = 0;
+        $query = [];
         if ($accesstoken != '') {
-            $url .= ($n_arg++ ? '&' : '?') . 'at=' . $accesstoken;
+            $query[] = 'at=' . rawurlencode($accesstoken);
         } elseif ($password != '') {
-            $url .= ($n_arg++ ? '&' : '?') . 'auth=' . $password;
+            $query[] = 'auth=' . rawurlencode($password);
         }
-        if ($args != '') {
-            foreach ($args as $arg => $value) {
-                $url .= ($n_arg++ ? '&' : '?') . $arg;
-                if ($value != '') {
-                    $url .= '=' . rawurlencode($value);
-                }
+        // Variante für das Log, dort ohne Freigabe-Möglichkeit immer maskiert
+        $query_masked = $query != [] ? [preg_replace('/=.*$/', '=***', $query[0])] : [];
+        foreach ((array) $args as $arg => $value) {
+            $s = $arg;
+            if ($value != '') {
+                $s .= '=' . rawurlencode((string) $value);
             }
+            $query[] = $s;
+            $query_masked[] = $s;
         }
+        $url_masked = $url . ($query_masked != [] ? '?' . implode('&', $query_masked) : '');
+        $url .= $query != [] ? '?' . implode('&', $query) : '';
+        $secrets = [$accesstoken, $password];
 
-        $this->SendDebug(__FUNCTION__, 'http-get: url=' . $url, 0);
+        $this->SendDebug(__FUNCTION__, 'http-get: url=' . $this->MaskSecrets($url, $secrets), 0);
 
         $time_start = microtime(true);
 
@@ -667,18 +750,18 @@ class MediolaServer extends IPSModule
         } elseif ($httpcode != 200) {
             $err = 'got http-code ' . $httpcode;
         } else {
-            $jdata = json_decode($cdata, true);
-            if ($jdata == '') {
+            $jdata = @json_decode((string) $cdata, true);
+            if (is_array($jdata) == false) {
                 $err = 'malformed response';
-                $this->SendDebug(__FUNCTION__, 'cdata=' . print_r($cdata, true), 0);
+                $this->SendDebug(__FUNCTION__, 'cdata=' . $this->MaskSecrets($cdata, $secrets), 0);
             } else {
-                $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
+                $this->SendDebug(__FUNCTION__, 'jdata=' . $this->MaskSecrets($jdata, $secrets), 0);
                 if (isset($jdata['XC_SUC'])) {
                     $ret = $jdata;
                 } else {
                     if (isset($jdata['XC_ERR'])) {
                         $ret = $jdata;
-                        $err = $ret['XC_ERR']['msg'];
+                        $err = $ret['XC_ERR']['msg'] ?? 'unknown error';
                     } else {
                         $ret = false;
                         $err = 'unknown result ' . $cdata;
@@ -689,7 +772,7 @@ class MediolaServer extends IPSModule
 
         if ($err != '') {
             $this->MaintainStatus(self::$IS_SERVERERROR);
-            $this->LogMessage('url=' . $url . ' => err=' . $err, KL_WARNING);
+            $this->LogMessage('url=' . $url_masked . ' => err=' . $err, KL_WARNING);
             $this->SendDebug(__FUNCTION__, ' => err=' . $err, 0);
         } else {
             $this->MaintainStatus(IS_ACTIVE);
@@ -702,8 +785,8 @@ class MediolaServer extends IPSModule
     {
         $hostname = $this->ReadPropertyString('hostname');
 
-        $jargs = json_decode($args, true);
-        if ($jargs == '') {
+        $jargs = @json_decode($args, true);
+        if (is_array($jargs) == false) {
             $n = strpos($args, '=');
             if ($n) {
                 $arg = substr($args, 0, $n);
@@ -715,7 +798,7 @@ class MediolaServer extends IPSModule
             $jargs = [$arg => $value];
         }
         $ret = $this->do_HttpRequest('/tm/http', $jargs);
-        $r = $ret != '' && isset($ret['XC_SUC']);
+        $r = is_array($ret) && isset($ret['XC_SUC']);
         $ident = '';
         foreach ($jargs as $arg => $value) {
             $ident .= ($ident != '' ? '&' : '') . $arg . '=' . $value;
@@ -735,7 +818,7 @@ class MediolaServer extends IPSModule
             'value'  => $value,
         ];
         $ret = $this->do_HttpRequest('/cmd', $args);
-        $r = $ret != '' && isset($ret['XC_SUC']);
+        $r = is_array($ret) && isset($ret['XC_SUC']);
         return $r;
     }
 
@@ -764,7 +847,7 @@ class MediolaServer extends IPSModule
             return false;
         }
         $val = hexdec($str);
-        if ($val > 214748367) {
+        if ($val > 2147483647) {
             $val = (4294967296 - $val) * -1;
         }
         return $val;
@@ -818,7 +901,7 @@ class MediolaServer extends IPSModule
     {
         $hostname = $this->ReadPropertyString('hostname');
 
-        $ival = (int) $fval * 100;
+        $ival = (int) round($fval * 100);
         $value = $this->encode_num($ival);
         if ($value == false) {
             $s = 'unable to set var \'' . $adr . '\' to value \'' . $ival . '\' on ' . $hostname . ' => invalid number or outside of range';
@@ -840,12 +923,12 @@ class MediolaServer extends IPSModule
         ];
         $ret = $this->do_HttpRequest('/cmd', $args);
         $r = false;
-        if ($ret != '' && isset($ret['XC_SUC'])) {
+        if (is_array($ret) && isset($ret['XC_SUC'])) {
             $devices = $ret['XC_SUC'];
             $this->SendDebug(__FUNCTION__, 'devices=' . print_r($devices, true), 0);
             foreach ($devices as $device) {
                 $this->SendDebug(__FUNCTION__, 'device=' . print_r($device, true), 0);
-                if (!(isset($device['adr']) && isset($device['type']))) {
+                if (isset($device['adr']) == false || isset($device['type']) == false) {
                     continue;
                 }
                 if ($device['adr'] == $adr && $device['type'] == $type) {
@@ -890,7 +973,6 @@ class MediolaServer extends IPSModule
                 $bval = $value == 'ON' ? true : false;
                 $e = 'ok';
             }
-            $e = 'ok';
         }
         $s = 'get var adr=' . $adr . ', value=\'' . $value . '\', bval=\'' . ($bval ? 'true' : 'false') . '\', host=' . $hostname . ' => ' . $e;
         $this->SendDebug(__FUNCTION__, $s, 0);
@@ -946,12 +1028,11 @@ class MediolaServer extends IPSModule
 
         $time_start = microtime(true);
         $new_id = -1;
-        if (IPS_SemaphoreEnter($this->SemaphoreID, $this->semaphoreTM)) {
-            $sdata = $this->GetValue('Queue');
+        if (IPS_SemaphoreEnter($this->SemaphoreID, self::$semaphoreTM)) {
             $new_actions = [];
             $n_unfinished = 0;
-            if ($sdata != '') {
-                $actions = json_decode($sdata, true);
+            $actions = $this->GetQueue();
+            if ($actions != []) {
                 foreach ($actions as $action) {
                     if ($action['creation'] < time() - $max_age) {
                         continue;
@@ -966,9 +1047,12 @@ class MediolaServer extends IPSModule
                 }
             }
             $new_id = $new_id == -1 ? 1 : $new_id + 1;
-            $s = json_decode($data, true);
+            $s = @json_decode($data, true);
+            if (is_array($s) == false) {
+                $s = [];
+            }
             $s['id'] = $new_id;
-            if (!isset($s['wait4reply'])) {
+            if (isset($s['wait4reply']) == false) {
                 $s['wait4reply'] = false;
             }
             $action = [
@@ -1057,12 +1141,12 @@ class MediolaServer extends IPSModule
             $id = '';
             $waiting = false;
             $time_start = microtime(true);
-            if (IPS_SemaphoreEnter($this->SemaphoreID, $this->semaphoreTM)) {
-                $sdata = $this->GetValue('Queue');
-                if ($sdata == '') {
+            if (IPS_SemaphoreEnter($this->SemaphoreID, self::$semaphoreTM)) {
+                $actions = $this->GetQueue();
+                if ($actions == []) {
+                    IPS_SemaphoreLeave($this->SemaphoreID);
                     break;
                 }
-                $actions = json_decode($sdata, true);
                 foreach ($actions as $action) {
                     if ($action['status'] == 'waiting' && isset($action['microtime'])) {
                         $mt = (microtime(true) - $action['microtime']);
@@ -1089,7 +1173,7 @@ class MediolaServer extends IPSModule
                             unset($action['microtime']);
                         }
                     }
-                    if ($action['status'] == 'pending' && !$waiting && $id == '') {
+                    if ($action['status'] == 'pending' && $waiting == false && $id == '') {
                         $ac = $action;
                         $action['status'] = 'waiting';
                         $action['microtime'] = microtime(true);
@@ -1118,7 +1202,7 @@ class MediolaServer extends IPSModule
                 $this->SendDebug(__FUNCTION__, 'total_duration=' . $total_duration . ' => abort', 0);
                 $ok = false;
             }
-            if (!$ok) {
+            if ($ok == false) {
                 break;
             }
             if ($id == '') {
@@ -1148,17 +1232,25 @@ class MediolaServer extends IPSModule
     {
         $max_age = $this->ReadPropertyInteger('max_age');
 
-        $mode = isset($args['mode']) ? $args['mode'] : '';
+        $mode = (string) ($args['mode'] ?? '');
+        if (in_array($mode, ['status', 'value'])) {
+            $id = (string) ($args['id'] ?? '');
+            $status = (string) ($args['status'] ?? '');
+            if (preg_match('/^\d{1,9}$/', $id) !== 1 || in_array($status, ['ok', 'fail']) == false) {
+                $this->SendDebug(__FUNCTION__, 'mode=' . $mode . ': invalid id \'' . $id . '\' or status \'' . $status . '\'', 0);
+                http_response_code(400);
+                die('Bad request');
+            }
+        }
         switch ($mode) {
             case 'query':
                 $data = '';
                 $ret = '';
-                if (IPS_SemaphoreEnter($this->SemaphoreID, $this->semaphoreTM)) {
+                if (IPS_SemaphoreEnter($this->SemaphoreID, self::$semaphoreTM)) {
                     $ac = '';
                     $id = '';
-                    $sdata = $this->GetValue('Queue');
-                    if ($sdata != '') {
-                        $actions = json_decode($sdata, true);
+                    $actions = $this->GetQueue();
+                    if ($actions != []) {
                         foreach ($actions as $action) {
                             if ($action['status'] == 'waiting') {
                                 $ac = $action;
@@ -1168,11 +1260,11 @@ class MediolaServer extends IPSModule
                             }
                         }
                     }
-                    if ($id != '' && !$data['wait4reply']) {
+                    if ($id != '' && ($data['wait4reply'] ?? false) == false) {
                         $new_actions = [];
                         $n_unfinished = 0;
                         foreach ($actions as $action) {
-                            if (!isset($action['id'])) {
+                            if (isset($action['id']) == false) {
                                 continue;
                             }
                             if ($action['creation'] < time() - $max_age) {
@@ -1205,23 +1297,23 @@ class MediolaServer extends IPSModule
                 echo $ret;
                 break;
             case 'status':
-                $id = isset($args['id']) ? $args['id'] : '';
-                $status = isset($args['status']) ? $args['status'] : '';
-                $err = isset($args['err']) ? $args['err'] : '';
-                if (IPS_SemaphoreEnter($this->SemaphoreID, $this->semaphoreTM)) {
-                    $ac = '';
-                    $sdata = $this->GetValue('Queue');
+                $id = (int) $args['id'];
+                $err = substr((string) ($args['err'] ?? ''), 0, self::$maxReplyLength);
+                if (IPS_SemaphoreEnter($this->SemaphoreID, self::$semaphoreTM)) {
+                    $ac = [];
                     $new_actions = [];
                     $n_unfinished = 0;
-                    $actions = json_decode($sdata, true);
+                    $actions = $this->GetQueue();
                     foreach ($actions as $action) {
                         if ($action['creation'] < time() - $max_age) {
                             continue;
                         }
-                        if ($action['id'] == $id) {
+                        // nur die Antwort auf eine gestartete und noch offene Aktion annehmen
+                        // ('done': bei wait4reply=false schon beim Abruf durch den Task quittiert, die Antwort kommt danach)
+                        if ($action['id'] == $id && in_array($action['status'], ['waiting', 'overdue', 'done'])) {
                             $action['status'] = $status;
                             if ($err != '') {
-                                $action['error'] = $err;
+                                $action['err'] = $err;
                             }
                             if (isset($action['microtime'])) {
                                 $action['duration'] = round(microtime(true) - $action['microtime'], 2);
@@ -1239,29 +1331,33 @@ class MediolaServer extends IPSModule
                     $this->SetValue('UnfinishedActions', $n_unfinished);
                     IPS_SemaphoreLeave($this->SemaphoreID);
                     $this->SendDebug(__FUNCTION__, 'mode=' . $mode . ', id=' . $id . ', status=' . $status . ', err=' . $err . ', action=' . print_r($ac, true), 0);
-                    if ($err != '') {
-                        $this->LogMessage('task failed: err=' . $ac['err'] . ', action=' . print_r($ac, true), KL_WARNING);
+                    if ($ac == []) {
+                        $this->SendDebug(__FUNCTION__, 'no open action with id ' . $id . ' => ignore', 0);
+                    } elseif ($err != '') {
+                        $this->LogMessage('task failed: err=' . $err . ', action=' . print_r($ac, true), KL_WARNING);
                     }
-                    $this->LogMessage($mode . '-reply: id=' . $id . ', status=' . $status . ($err != '' ? ', err=' . $err : ''), KL_MESSAGE);
+                    if ($ac != []) {
+                        $this->LogMessage($mode . '-reply: id=' . $id . ', status=' . $status . ($err != '' ? ', err=' . $err : ''), KL_MESSAGE);
+                    }
                 } else {
                     $this->SendDebug(__FUNCTION__, 'mode=' . $mode . ', id=' . $id . ': sempahore ' . $this->SemaphoreID . ' is not accessable', 0);
                 }
                 break;
             case 'value':
-                $id = isset($args['id']) ? $args['id'] : '';
-                $status = isset($args['status']) ? $args['status'] : '';
-                $value = isset($args['value']) ? $args['value'] : '';
-                if (IPS_SemaphoreEnter($this->SemaphoreID, $this->semaphoreTM)) {
-                    $ac = '';
-                    $sdata = $this->GetValue('Queue');
-                    $actions = json_decode($sdata, true);
+                $id = (int) $args['id'];
+                $value = substr((string) ($args['value'] ?? ''), 0, self::$maxReplyLength);
+                if (IPS_SemaphoreEnter($this->SemaphoreID, self::$semaphoreTM)) {
+                    $ac = [];
+                    $actions = $this->GetQueue();
                     $new_actions = [];
                     $n_unfinished = 0;
                     foreach ($actions as $action) {
                         if ($action['creation'] < time() - $max_age) {
                             continue;
                         }
-                        if ($action['id'] == $id) {
+                        // nur die Antwort auf eine gestartete und noch offene Aktion annehmen
+                        // ('done': bei wait4reply=false schon beim Abruf durch den Task quittiert, die Antwort kommt danach)
+                        if ($action['id'] == $id && in_array($action['status'], ['waiting', 'overdue', 'done'])) {
                             $action['status'] = $status;
                             $action['value'] = $value;
                             if (isset($action['microtime'])) {
@@ -1280,10 +1376,19 @@ class MediolaServer extends IPSModule
                     $this->SetValue('UnfinishedActions', $n_unfinished);
                     IPS_SemaphoreLeave($this->SemaphoreID);
                     $this->SendDebug(__FUNCTION__, 'mode=' . $mode . ', id=' . $id . ', status=' . $status . ', value=' . $value . ', action=' . print_r($ac, true), 0);
-                    $this->LogMessage($mode . '-reply: id=' . $id . ', status=' . $status . ', value=' . $value, KL_MESSAGE);
+                    if ($ac == []) {
+                        $this->SendDebug(__FUNCTION__, 'no open action with id ' . $id . ' => ignore', 0);
+                    } else {
+                        $this->LogMessage($mode . '-reply: id=' . $id . ', status=' . $status . ', value=' . $value, KL_MESSAGE);
+                    }
 
-                    if (isset($ac['data']['objID'])) {
-                        $objID = $ac['data']['objID'];
+                    $objID = (int) ($ac['data']['objID'] ?? 0);
+                    if ($ac == [] || $objID < 10000) {
+                        // kein Ziel
+                    } elseif (IPS_ObjectExists($objID) == false) {
+                        $this->SendDebug(__FUNCTION__, 'object ' . $objID . ' does not exist', 0);
+                        $this->LogMessage('value-reply: id=' . $id . ', object ' . $objID . ' does not exist', KL_WARNING);
+                    } else {
                         $obj = IPS_GetObject($objID);
                         if ($obj['ObjectType'] == OBJECTTYPE_VARIABLE) {
                             $var = IPS_GetVariable($objID);
@@ -1334,7 +1439,8 @@ class MediolaServer extends IPSModule
                 break;
             default:
                 $this->SendDebug(__FUNCTION__, 'unknown mode \'' . $mode . '\'', 0);
-                break;
+                http_response_code(400);
+                die('Bad request');
         }
     }
 
@@ -1343,12 +1449,11 @@ class MediolaServer extends IPSModule
         $ret = '';
         $time_start = microtime(true);
         while (true) {
-            $sdata = $this->GetValue('Queue');
-            if ($sdata != '') {
-                $actions = json_decode($sdata, true);
+            $actions = $this->GetQueue();
+            if ($actions != []) {
                 foreach ($actions as $action) {
                     if ($action['id'] == $id) {
-                        if (!in_array($action['status'], ['pending', 'waiting'])) {
+                        if (in_array($action['status'], ['pending', 'waiting']) == false) {
                             $ret = $action['status'];
                         }
                         break;

@@ -72,6 +72,10 @@
 			"Count of actions": "Anzahl der Aktionen",
 			"no entries": "kein Eintrag",
 
+			"__function__": "GetFormElements",
+			"Attention: the webhook only accepts calls from the address of the MediolaServer; this does not protect it, because the hostname is missing, cannot be resolved or is a local address (e.g. accessible via the Connect address)!":
+				"Achtung: der WebHook nimmt nur Aufrufe von der Adresse des MediolaServer an; das schützt ihn nicht, weil der Hostname fehlt, nicht aufgelöst werden kann oder eine lokale Adresse ist (z.B. erreichbar über die Connect-Adresse)!",
+
 			"__end__": ""
 		}
 	}
