@@ -1424,7 +1424,7 @@ class MediolaServer extends IPSModule
                                     SetValueString($objID, $sval);
                                     break;
                                 default:
-                                    $this->SendDebug(__FUNCTION__, 'unsupported type of varіable ' . print_r($var, true), 0);
+                                    $this->SendDebug(__FUNCTION__, 'unsupported type of variable ' . print_r($var, true), 0);
                                     break;
                             }
                         } elseif ($obj['ObjectType'] == OBJECTTYPE_SCRIPT) {

@@ -1,5 +1,10 @@
 # Versions-Historie
 
+- 1.26.1 @ 07.12.2026 11:18
+  - interne Änderungen
+    - GitHub-Action (Style-Check) entfernt
+    - Schreibfehler in einer Debug-Ausgabe
+
 - 1.26 @ 04.12.2026 15:20
   - Neu: WebHook abgesichert: nur noch Aufrufe von der Adresse des MediolaServer, nur bei aktiver Instanz und nur Antworten auf einen gestarteten, noch offenen Befehl; Prüfung der Eingaben; Hinweis in der Konfiguration, wenn die Prüfung nicht schützt (lokale Adresse)
   - Fix: Fehler beim Zugriff auf den Semaphor (Timeout); bei leerer Queue wurde der Semaphor nicht freigegeben
