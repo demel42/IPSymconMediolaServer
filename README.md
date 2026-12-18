@@ -1,6 +1,6 @@
 # IPSymconMediolaServer
 
-[![IPS-Version](https://img.shields.io/badge/Symcon_Version-6.2+-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
+[![IPS-Version](https://img.shields.io/badge/Symcon_Version-8.0+-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
 ![Code](https://img.shields.io/badge/Code-PHP-blue.svg)
 [![License](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-green.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
@@ -55,7 +55,7 @@ Umgang mit Variablen auf dem Gateway / NEO Server
 
 ## 2. Voraussetzungen
 
- - IP-Symcon ab Version 6.2
+ - IP-Symcon ab Version 8.0
  - Mediola Gateway V5/V5+ oder NEO Server (auf beliebiger Plattform)
 
 ## 3. Installation
@@ -154,12 +154,16 @@ Die Adresse muss genau so angegeben werden, wie sie im Gerätemanager steht, als
 |                             |         |                | |
 | Update-Intervall            | integer | 5              | Abfrage des Status alle X Minuten |
 
+_Darstellungen statt Variablenprofilen_ (ab Symcon 9.0): die Variablen mit Standardprofilen (`~Alert.Reversed`, `~UnixTimestamp`) erhalten statt des Variablenprofils eine passende Darstellung.
+Voreinstellung: bei einer neu angelegten Instanz Darstellungen, bei bestehenden Instanzen weiterhin Variablenprofile. Eine eigene Darstellung bzw. ein eigenes Profil an einer Variable hat Vorrang. Unter Symcon < 9.0 ist die Einstellung nicht sichtbar.
+
 #### Schaltflächen
 
 | Bezeichnung          | Beschreibung |
 | :------------------- | :----------- |
 | Prüfen Konfiguration | Zugriff prüfen und Informationen vom _MediolaServer_ holen |
 | Queue anzeigen       | Status der Queue der Aktionen anzeigen |
+| Experten-Bereich | Modul-Informationen, Ressourcenverbrauch |
 
 ## 6. Anhang
 

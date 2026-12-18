@@ -53,13 +53,13 @@ class MediolaServer extends IPSModule
 
         $this->RegisterPropertyString('hook', '/hook/MediolaServer');
 
+        $this->RegisterPresentationProperty();
+
         $this->RegisterAttributeString('UpdateInfo', json_encode([]));
         $this->RegisterAttributeString('ModuleStats', json_encode([]));
 
         $this->RegisterTimer('UpdateStatus', 0, 'IPS_RequestAction(' . $this->InstanceID . ', "UpdateStatus", "");');
         $this->RegisterTimer('Cycle', 0, 'IPS_RequestAction(' . $this->InstanceID . ', "Cycle", "");');
-
-        $this->InstallVarProfiles(false);
 
         $this->RegisterMessage(0, IPS_KERNELMESSAGE);
     }
@@ -101,6 +101,11 @@ class MediolaServer extends IPSModule
     {
         parent::ApplyChanges();
 
+        // Variablenprofile nur ohne Darstellungen anlegen; vorhandene bleiben erhalten
+        if ($this->UsePresentation() == false) {
+            $this->InstallVarProfiles(false);
+        }
+
         $this->MaintainReferences();
 
         if ($this->CheckPrerequisites() != false) {
@@ -125,12 +130,12 @@ class MediolaServer extends IPSModule
         }
 
         $vpos = 0;
-        $this->MaintainVariable('Queue', $this->Translate('Callback-Queue'), VARIABLETYPE_STRING, '', $vpos++, true);
-        $this->MaintainVariable('UnfinishedActions', $this->Translate('Count of unfinished actions'), VARIABLETYPE_INTEGER, '', $vpos++, true);
-        $this->MaintainVariable('Hardware', $this->Translate('Hardware'), VARIABLETYPE_STRING, '', $vpos++, true);
-        $this->MaintainVariable('Firmware', $this->Translate('Firmware version'), VARIABLETYPE_STRING, '', $vpos++, true);
-        $this->MaintainVariable('BootTime', $this->Translate('Boot time'), VARIABLETYPE_INTEGER, '~UnixTimestamp', $vpos++, true);
-        $this->MaintainVariable('Status', $this->Translate('State'), VARIABLETYPE_BOOLEAN, '~Alert.Reversed', $vpos++, true);
+        $this->CommonMaintainVariable('Queue', $this->Translate('Callback-Queue'), VARIABLETYPE_STRING, '', $vpos++, true);
+        $this->CommonMaintainVariable('UnfinishedActions', $this->Translate('Count of unfinished actions'), VARIABLETYPE_INTEGER, '', $vpos++, true);
+        $this->CommonMaintainVariable('Hardware', $this->Translate('Hardware'), VARIABLETYPE_STRING, '', $vpos++, true);
+        $this->CommonMaintainVariable('Firmware', $this->Translate('Firmware version'), VARIABLETYPE_STRING, '', $vpos++, true);
+        $this->CommonMaintainVariable('BootTime', $this->Translate('Boot time'), VARIABLETYPE_INTEGER, '~UnixTimestamp', $vpos++, true);
+        $this->CommonMaintainVariable('Status', $this->Translate('State'), VARIABLETYPE_BOOLEAN, '~Alert.Reversed', $vpos++, true);
 
         $module_disable = $this->ReadPropertyBoolean('module_disable');
         if ($module_disable) {
@@ -150,6 +155,18 @@ class MediolaServer extends IPSModule
             $this->SetUpdateInterval();
             $this->SetTimer();
         }
+    }
+
+    public function Migrate($JSONData)
+    {
+        parent::Migrate($JSONData);
+
+        $data = $this->MigrateDecode($JSONData);
+        if ($data == false) {
+            return '';
+        }
+        $changed = $this->MigratePresentationProperty($data);
+        return $changed ? $this->MigrateEncode($data) : '';
     }
 
     public function MessageSink($tstamp, $senderID, $message, $data)
@@ -289,6 +306,10 @@ class MediolaServer extends IPSModule
             'caption' => 'Update status interval',
         ];
 
+        $formElements[] = $this->GetPresentationFormItem();
+
+        $formElements = array_merge($formElements, $this->GetLoggingDebugFormElements(true));
+
         return $formElements;
     }
 
@@ -299,7 +320,7 @@ class MediolaServer extends IPSModule
         if ($this->GetStatus() == self::$IS_UPDATEUNCOMPLETED) {
             $formActions[] = $this->GetCompleteUpdateFormAction();
 
-            $formActions[] = $this->GetInformationFormAction();
+            $formActions[] = $this->GetInformationFormItem();
             $formActions[] = $this->GetReferencesFormAction();
 
             return $formActions;
@@ -327,7 +348,15 @@ class MediolaServer extends IPSModule
 
          */
 
-        $formActions[] = $this->GetInformationFormAction(true);
+        $formActions[] = [
+            'type'     => 'ExpansionPanel',
+            'caption'  => 'Expert area',
+            'expanded' => false,
+            'items'    => [
+                $this->GetInformationFormItem(),
+            ],
+        ];
+
         $formActions[] = $this->GetReferencesFormAction();
 
         return $formActions;
