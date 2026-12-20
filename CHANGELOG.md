@@ -1,5 +1,14 @@
 # Versions-Historie
 
+- 2.0 @ 20.12.2026 13:33
+  - Änderung: Umstellung auf die Basisklasse `IPSModuleStrict`
+    - die Statusvariablen sind schreibgeschützt, `SetValue()` aus eigenen Skripten ist nicht mehr möglich
+    - WebHook werden direkt bei Symcon registriert; die bisherigen Einträge in der WebHook-Control werden automatisch entfernt
+  - Änderung: Mindestversion Symcon 8.2
+  - interne Änderungen
+  - update submodule CommonStubs
+    - Unterstützung von `IPSModuleStrict`
+
 - 1.27 @ 18.12.2026 15:11
   - Neu: optional Darstellungen statt Variablenprofilen für die Variablen mit Standardprofilen (ab Symcon 9.0; Voreinstellung bei neuen Instanzen)
   - Änderung: Konfigurationsformular: Panel „Protokollierung und Debug“ (Geheimnisse im Debug), Modul-Informationen und Ressourcenverbrauch im Experten-Bereich, Version in der Kopfzeile

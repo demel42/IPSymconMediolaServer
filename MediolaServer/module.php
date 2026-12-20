@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../libs/common.php';
 require_once __DIR__ . '/../libs/local.php';
 
-class MediolaServer extends IPSModule
+class MediolaServer extends IPSModuleStrict
 {
     use MediolaServer\StubsCommonLib;
     use MediolaServerLocalLib;
@@ -17,7 +17,7 @@ class MediolaServer extends IPSModule
 
     private $SemaphoreID;
 
-    public function __construct(string $InstanceID)
+    public function __construct(int $InstanceID)
     {
         parent::__construct($InstanceID);
 
@@ -30,7 +30,7 @@ class MediolaServer extends IPSModule
         $this->CommonDestruct();
     }
 
-    public function Create()
+    public function Create(): void
     {
         parent::Create();
 
@@ -64,15 +64,15 @@ class MediolaServer extends IPSModule
         $this->RegisterMessage(0, IPS_KERNELMESSAGE);
     }
 
-    public function Destroy()
+    public function Destroy(): void
     {
         if (IPS_InstanceExists($this->InstanceID) == false) {
-            $this->CleanupHook();
+            $this->CommonCleanupHook();
         }
         parent::Destroy();
     }
 
-    private function CheckModuleConfiguration()
+    private function CheckModuleConfiguration(): array
     {
         $r = [];
 
@@ -97,7 +97,7 @@ class MediolaServer extends IPSModule
         return $r;
     }
 
-    public function ApplyChanges()
+    public function ApplyChanges(): void
     {
         parent::ApplyChanges();
 
@@ -150,14 +150,14 @@ class MediolaServer extends IPSModule
         if (IPS_GetKernelRunlevel() == KR_READY) {
             $hook = $this->ReadPropertyString('hook');
             if ($hook != '') {
-                $this->RegisterHook($hook);
+                $this->CommonRegisterHook($hook);
             }
             $this->SetUpdateInterval();
             $this->SetTimer();
         }
     }
 
-    public function Migrate($JSONData)
+    public function Migrate(string $JSONData): string
     {
         parent::Migrate($JSONData);
 
@@ -169,14 +169,14 @@ class MediolaServer extends IPSModule
         return $changed ? $this->MigrateEncode($data) : '';
     }
 
-    public function MessageSink($tstamp, $senderID, $message, $data)
+    public function MessageSink(int $tstamp, int $senderID, int $message, array $data): void
     {
         parent::MessageSink($tstamp, $senderID, $message, $data);
 
         if ($message == IPS_KERNELMESSAGE && $data[0] == KR_READY) {
             $hook = $this->ReadPropertyString('hook');
             if ($hook != '') {
-                $this->RegisterHook($hook);
+                $this->CommonRegisterHook($hook);
             }
             $module_disable = $this->ReadPropertyBoolean('module_disable');
             if ($module_disable == false) {
@@ -186,20 +186,20 @@ class MediolaServer extends IPSModule
         }
     }
 
-    private function SetUpdateInterval()
+    private function SetUpdateInterval(): void
     {
         $min = $this->ReadPropertyInteger('update_interval');
         $msec = $min > 0 ? $min * 1000 * 60 : 0;
         $this->MaintainTimer('UpdateStatus', $msec);
     }
 
-    private function Cycle()
+    private function Cycle(): void
     {
         $this->CheckAction();
         $this->SetTimer();
     }
 
-    private function SetTimer()
+    private function SetTimer(): void
     {
         $n = $this->GetValue('UnfinishedActions');
         if ($n) {
@@ -385,7 +385,7 @@ class MediolaServer extends IPSModule
         return $r;
     }
 
-    public function RequestAction($ident, $value)
+    public function RequestAction(string $ident, mixed $value): void
     {
         if ($this->LocalRequestAction($ident, $value)) {
             return;
@@ -406,7 +406,7 @@ class MediolaServer extends IPSModule
         }
     }
 
-    private function UpdateStatus()
+    private function UpdateStatus(): void
     {
         if ($this->GetStatus() == IS_INACTIVE) {
             $this->SendDebug(__FUNCTION__, $this->GetStatusText() . ' => skip', 0);
@@ -448,7 +448,7 @@ class MediolaServer extends IPSModule
         $this->SetValue('Status', $status);
     }
 
-    private function VerifyConfiguration()
+    private function VerifyConfiguration(): void
     {
         if ($this->CheckStatus() == self::$STATUS_INVALID) {
             $this->SendDebug(__FUNCTION__, $this->GetStatusText() . ' => skip', 0);
@@ -505,7 +505,7 @@ class MediolaServer extends IPSModule
         $this->PopupMessage($msg);
     }
 
-    private function ShowQueue()
+    private function ShowQueue(): void
     {
         if ($this->CheckStatus() == self::$STATUS_INVALID) {
             $this->SendDebug(__FUNCTION__, $this->GetStatusText() . ' => skip', 0);
@@ -627,7 +627,7 @@ class MediolaServer extends IPSModule
         $this->PopupMessage($msg);
     }
 
-    protected function ProcessHookData()
+    protected function ProcessHookData(): void
     {
         $uri = (string) ($_SERVER['REQUEST_URI'] ?? '');
         $remote = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
@@ -673,7 +673,7 @@ class MediolaServer extends IPSModule
     }
 
     // Adressen, von denen der WebHook aufgerufen werden darf (die des MediolaServer)
-    private function GetHookSenderAddresses()
+    private function GetHookSenderAddresses(): array
     {
         $hostname = trim($this->ReadPropertyString('hostname'));
         if ($hostname == '') {
@@ -691,7 +691,7 @@ class MediolaServer extends IPSModule
     }
 
     // schränkt die Adressprüfung den Zugriff wirksam ein (keine lokale Adresse, über die auch Connect hereinkommt)?
-    private function HookSenderIsRestricted()
+    private function HookSenderIsRestricted(): bool
     {
         $addrs = $this->GetHookSenderAddresses();
         if ($addrs == []) {
@@ -851,7 +851,7 @@ class MediolaServer extends IPSModule
         return $r;
     }
 
-    private function encode_num(int $val)
+    private function encode_num(int $val): false|string
     {
         if ($val < 0) {
             if ($val < -2147483648) {
@@ -870,7 +870,7 @@ class MediolaServer extends IPSModule
         return $str;
     }
 
-    private function decode_num(string $str)
+    private function decode_num(string $str): false|int|float
     {
         if ($str == '') {
             return false;
@@ -969,7 +969,7 @@ class MediolaServer extends IPSModule
         return $r;
     }
 
-    public function GetValueString(string $adr)
+    public function GetValueString(string $adr): string|false
     {
         $hostname = $this->ReadPropertyString('hostname');
 
@@ -1029,7 +1029,7 @@ class MediolaServer extends IPSModule
         return $ival;
     }
 
-    public function GetValueFloat(string $adr)
+    public function GetValueFloat(string $adr): int|float|false|string|array|null
     {
         $hostname = $this->ReadPropertyString('hostname');
 
@@ -1051,7 +1051,7 @@ class MediolaServer extends IPSModule
         return $fval;
     }
 
-    public function RunAction(string $data)
+    public function RunAction(string $data): int|float
     {
         $max_age = $this->ReadPropertyInteger('max_age');
 
@@ -1257,7 +1257,7 @@ class MediolaServer extends IPSModule
         return $r;
     }
 
-    private function Callback($args)
+    private function Callback($args): void
     {
         $max_age = $this->ReadPropertyInteger('max_age');
 
