@@ -268,16 +268,8 @@ class MediolaServer extends IPSModuleStrict
             'caption' => 'Port',
         ];
 
-        $formElements[] = [
-            'type'    => 'ValidationTextBox',
-            'name'    => 'accesstoken',
-            'caption' => 'Accesstoken',
-        ];
-        $formElements[] = [
-            'type'    => 'ValidationTextBox',
-            'name'    => 'password',
-            'caption' => 'Password',
-        ];
+        $formElements[] = $this->GetSecretFormItem('accesstoken', 'Accesstoken');
+        $formElements[] = $this->GetSecretFormItem('password', 'Password');
 
         $formElements[] = [
             'type'    => 'ValidationTextBox',
@@ -347,15 +339,6 @@ class MediolaServer extends IPSModuleStrict
             /cmd?XC_FNC=GetSI&at=null
 
          */
-
-        $formActions[] = [
-            'type'     => 'ExpansionPanel',
-            'caption'  => 'Expert area',
-            'expanded' => false,
-            'items'    => [
-                $this->GetInformationFormItem(),
-            ],
-        ];
 
         $formActions[] = $this->GetReferencesFormAction();
 

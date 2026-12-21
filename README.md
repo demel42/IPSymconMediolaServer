@@ -147,8 +147,8 @@ Die Adresse muss genau so angegeben werden, wie sie im Gerätemanager steht, als
 |                             |         |                | |
 | Hostname                    | string  |                | Namen oder IP des Gateway / NEO-Server |
 | Port                        | integer | 80             | Http-Port, für den Gateway ist das 80, für den NEO Server typischerweise 8088 |
-| Accesstoken                 | string  |                | Accesstoken des Gateway |
-| Passwort                    | string  |                | alternativ zum _Accesstoken_ |
+| Accesstoken                 | string  |                | Accesstoken des Gateway; verdeckt, mit _einblenden_ lesbar |
+| Passwort                    | string  |                | alternativ zum _Accesstoken_; verdeckt, mit _einblenden_ lesbar |
 |                             |         |                | |
 | Schlüssel des Mediola-Tasks | string  | ips-callback=1 | Schlüssel der HTTP-Aufrufs des Tasks im Blockeditor |
 | max. Alter der Queue        | integer | 3600           | maximales Alter eines Queue-Eintrags (in Sekunden) |
@@ -165,7 +165,7 @@ Voreinstellung: bei einer neu angelegten Instanz Darstellungen, bei bestehenden 
 | :------------------- | :----------- |
 | Prüfen Konfiguration | Zugriff prüfen und Informationen vom _MediolaServer_ holen |
 | Queue anzeigen       | Status der Queue der Aktionen anzeigen |
-| Experten-Bereich | Modul-Informationen, Ressourcenverbrauch |
+| Panel _Protokollierung und Debug_ | Modul-Informationen, Ressourcenverbrauch |
 
 ## 6. Anhang
 
