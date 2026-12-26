@@ -1,5 +1,13 @@
 # Versions-Historie
 
+- 2.0.2 @ 26.12.2026 14:28
+  - Neu: Hinweis im Formular, wenn der WebHook nicht registriert oder einer anderen Instanz zugeordnet ist
+  - interne Änderungen
+    - `curl_close()` entfernt (ohne Wirkung seit PHP 8.0)
+    - Übersetzungsdateien: eindeutige Gliederungs-Marker (gültiges JSON)
+  - update submodule CommonStubs
+    - Zuordnung des WebHooks prüfbar, Listen im Formular (Referenzen, Ressourcenverbrauch) 5 bis 20 Zeilen hoch
+
 - 2.0.1 @ 21.12.2026 13:20
   - Änderung: Konfigurationsformular
     - Accesstoken und Passwort verdeckt, mit Schaltfläche _einblenden_/_ausblenden_ lesbar (bisher im Klartext)

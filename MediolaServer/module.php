@@ -239,6 +239,18 @@ class MediolaServer extends IPSModuleStrict
             return $formElements;
         }
 
+        $hook = $this->ReadPropertyString('hook');
+        if ($this->ReadPropertyBoolean('module_disable') == false && $hook != '') {
+            $hint = $this->HookOwnerHint($hook);
+            if ($hint != '') {
+                $formElements[] = [
+                    'type'    => 'Label',
+                    'bold'    => true,
+                    'caption' => $hint,
+                ];
+            }
+        }
+
         if ($this->ReadPropertyString('hook') != '' && $this->HookSenderIsRestricted() == false) {
             $formElements[] = [
                 'type'    => 'Label',
@@ -746,9 +758,6 @@ class MediolaServer extends IPSModuleStrict
         $cerrno = curl_errno($ch);
         $cerror = $cerrno ? curl_error($ch) : '';
         $httpcode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        if (IPS_GetKernelVersion() < 8.5) {
-            curl_close($ch);
-        }
 
         $duration = round(microtime(true) - $time_start, 2);
         $this->SendDebug(__FUNCTION__, ' => errno=' . $cerrno . ', httpcode=' . $httpcode . ', duration=' . $duration . 's', 0);

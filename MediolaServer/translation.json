@@ -3,7 +3,7 @@
 		"de": {
 			"Mediola Server Gateway": "Mediola Server Gateway",
 
-			"__function__": "CheckConfiguration",
+			"__function: CheckConfiguration__": "",
 			"Hostname is missing": "Hostname fehlt",
 			"Port is missing": "Port ist nicht angegeben",
 			"Webhook is already used": "Webhook wird bereits verwendet",
@@ -36,7 +36,7 @@
 			"Update status": "Status aktualisieren",
 			"Show Queue": "Queue anzeigen",
 
-			"__function__": "VerifyConfiguration",
+			"__function: VerifyConfiguration__": "",
 			"check succeeded": "Prüfung bestanden",
 			"Name": "Name",
 			"Firmware": "Firmware",
@@ -48,7 +48,7 @@
 			"check failed": "Prüfung fehlgeschlagen",
 			"reason unknown": "unbekannter Grund",
 
-			"__function__": "ShowQueue",
+			"__function: ShowQueue__": "",
 			"Information of callback-queue": "Information über die Callback-Queue",
 			"List of actions": "Liste der Aktionen",
 			"room": "Raum",
@@ -72,7 +72,7 @@
 			"Count of actions": "Anzahl der Aktionen",
 			"no entries": "kein Eintrag",
 
-			"__function__": "GetFormElements",
+			"__function: GetFormElements__": "",
 			"Attention: the webhook only accepts calls from the address of the MediolaServer; this does not protect it, because the hostname is missing, cannot be resolved or is a local address (e.g. accessible via the Connect address)!":
 				"Achtung: der WebHook nimmt nur Aufrufe von der Adresse des MediolaServer an; das schützt ihn nicht, weil der Hostname fehlt, nicht aufgelöst werden kann oder eine lokale Adresse ist (z.B. erreichbar über die Connect-Adresse)!",
 

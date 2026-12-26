@@ -86,7 +86,7 @@ Im Mediola Gateway bzw. dem NEO-Server muss ein Script angelegt werden; siehe [d
 
 Weiterhin muss ein Task angelegt werden, das als Auslöser _HTTP_ vorsieht und das zuvor angelegte Script aufruft (siehe unten).
 
-Das Script meldet das Ergebnis eines Befehls über den WebHook (Standard: _/hook/MediolaServer_) an IP-Symcon zurück. Der WebHook nimmt nur Aufrufe an, die von der Adresse des _MediolaServer_ kommen (Hostname bzw. die dazu aufgelöste IP), solange die Instanz aktiv ist, und nur Antworten auf einen zuvor gestarteten und noch offenen Befehl. Abgewiesene Aufrufe werden höchstens einmal pro Stunde im Log vermerkt.
+Das Script meldet das Ergebnis eines Befehls über den WebHook (Standard: _/hook/MediolaServer_) an IP-Symcon zurück. Der WebHook nimmt nur Aufrufe an, die von der Adresse des _MediolaServer_ kommen (Hostname bzw. die dazu aufgelöste IP), solange die Instanz aktiv ist, und nur Antworten auf einen zuvor gestarteten und noch offenen Befehl. Abgewiesene Aufrufe werden höchstens einmal pro Stunde im Log vermerkt. Ist der WebHook nicht registriert oder einer anderen Instanz zugeordnet, weist ein Hinweis oben im Formular darauf hin.
 Aufrufe über die Connect-Adresse kommen bei IP-Symcon als lokale Adresse (_127.0.0.1_) an. Läuft der NEO Server auf demselben Rechner wie IP-Symcon (Hostname _localhost_ bzw. _127.0.0.1_), schützt diese Prüfung daher nicht; darauf weist ein Hinweis in der Konfiguration hin.
 
 ## 4. Funktionsreferenz
