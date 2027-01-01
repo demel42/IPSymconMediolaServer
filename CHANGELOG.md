@@ -1,5 +1,16 @@
 # Versions-Historie
 
+- 2.0.3 @ 02.01.2027 14:33
+  - Änderung: nach Änderung des Webhook-Pfads wird der bisherige WebHook abgemeldet; bei deaktivierter oder fehlerhaft konfigurierter Instanz ist der WebHook nicht registriert
+  - interne Änderungen
+    - Prüfung der Objekt-ID über `IsValidID()`
+  - update submodule CommonStubs
+    - Konstanten `OBJECTID_INVALID`/`OBJECTID_MIN`/`OBJECTID_MAX`, Stand der Umstellung in `Migrate()`
+    - Übersetzung: Schaltfläche „Update abschließen“
+    - nur noch IPSModuleStrict
+    - CommonMaintainHook(): Pflege des WebHooks inkl. Abmelden des vorherigen
+    - Fix: Maskierung in Debug-Ausgaben
+
 - 2.0.2 @ 26.12.2026 14:28
   - Neu: Hinweis im Formular, wenn der WebHook nicht registriert oder einer anderen Instanz zugeordnet ist
   - interne Änderungen

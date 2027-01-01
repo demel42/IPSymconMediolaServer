@@ -112,6 +112,7 @@ class MediolaServer extends IPSModuleStrict
             $this->MaintainTimer('UpdateStatus', 0);
             $this->MaintainTimer('Cycle', 0);
             $this->MaintainStatus(self::$IS_INVALIDPREREQUISITES);
+            $this->MaintainHook(false);
             return;
         }
 
@@ -119,6 +120,7 @@ class MediolaServer extends IPSModuleStrict
             $this->MaintainTimer('UpdateStatus', 0);
             $this->MaintainTimer('Cycle', 0);
             $this->MaintainStatus(self::$IS_UPDATEUNCOMPLETED);
+            $this->MaintainHook(false);
             return;
         }
 
@@ -126,6 +128,7 @@ class MediolaServer extends IPSModuleStrict
             $this->MaintainTimer('UpdateStatus', 0);
             $this->MaintainTimer('Cycle', 0);
             $this->MaintainStatus(self::$IS_INVALIDCONFIG);
+            $this->MaintainHook(false);
             return;
         }
 
@@ -142,16 +145,15 @@ class MediolaServer extends IPSModuleStrict
             $this->MaintainTimer('UpdateStatus', 0);
             $this->MaintainTimer('Cycle', 0);
             $this->MaintainStatus(IS_INACTIVE);
+            $this->MaintainHook(false);
             return;
         }
 
         $this->MaintainStatus(IS_ACTIVE);
 
+        $this->MaintainHook(true);
+
         if (IPS_GetKernelRunlevel() == KR_READY) {
-            $hook = $this->ReadPropertyString('hook');
-            if ($hook != '') {
-                $this->CommonRegisterHook($hook);
-            }
             $this->SetUpdateInterval();
             $this->SetTimer();
         }
@@ -174,10 +176,7 @@ class MediolaServer extends IPSModuleStrict
         parent::MessageSink($tstamp, $senderID, $message, $data);
 
         if ($message == IPS_KERNELMESSAGE && $data[0] == KR_READY) {
-            $hook = $this->ReadPropertyString('hook');
-            if ($hook != '') {
-                $this->CommonRegisterHook($hook);
-            }
+            $this->MaintainHook($this->GetBuffer('HookActive') == 'true');
             $module_disable = $this->ReadPropertyBoolean('module_disable');
             if ($module_disable == false) {
                 $this->SetUpdateInterval();
@@ -229,6 +228,16 @@ class MediolaServer extends IPSModuleStrict
         }
         $this->SendDebug(__FUNCTION__, 'unfinished actions=' . $n . ', msec=' . $msec, 0);
         $this->MaintainTimer('Cycle', $msec);
+    }
+
+    // WebHook registrieren bzw. abmelden; vor KR_READY nur vormerken, MessageSink() holt es dann nach.
+    //   Ein zuvor registrierter, inzwischen geänderter Hook wird dabei abgemeldet (CommonMaintainHook())
+    private function MaintainHook(bool $active): void
+    {
+        $this->SetBuffer('HookActive', $active ? 'true' : 'false');
+        if (IPS_GetKernelRunlevel() == KR_READY) {
+            $this->CommonMaintainHook($active ? $this->ReadPropertyString('hook') : '');
+        }
     }
 
     private function GetFormElements()
@@ -1403,8 +1412,8 @@ class MediolaServer extends IPSModuleStrict
                         $this->LogMessage($mode . '-reply: id=' . $id . ', status=' . $status . ', value=' . $value, KL_MESSAGE);
                     }
 
-                    $objID = (int) ($ac['data']['objID'] ?? 0);
-                    if ($ac == [] || $objID < 10000) {
+                    $objID = (int) ($ac['data']['objID'] ?? OBJECTID_INVALID);
+                    if ($ac == [] || $this->IsValidID($objID) == false) {
                         // kein Ziel
                     } elseif (IPS_ObjectExists($objID) == false) {
                         $this->SendDebug(__FUNCTION__, 'object ' . $objID . ' does not exist', 0);
